@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#064e3b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="उधार वसूली" />
+  <title>उधार वसूली App - Kanha Tiles & Agrahari Paint</title>
+
+  <link rel="manifest" id="app-manifest" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&display=swap');
+    body { font-family: 'Noto Sans Devanagari', sans-serif; background-color: #f1f5f9; -webkit-tap-highlight-color: transparent; }
+  </style>
+</head>
+<body class="text-slate-800 pb-28">
+
+  <!-- INSTALL APP BANNER -->
+  <div id="installBanner" class="hidden bg-amber-400 text-slate-950 px-4 py-2.5 flex items-center justify-between gap-2 shadow-md sticky top-0 z-40">
+    <div class="flex items-center gap-2">
+      <span class="text-xl">📲</span>
+      <div class="text-xs font-extrabold leading-tight">फोन में App इंस्टॉल करें<br/><span class="font-normal text-[11px]">होम स्क्रीन पर अलग आइकन जुड़ जाएगा</span></div>
+    </div>
+    <button onclick="installPWA()" class="bg-slate-900 text-white text-xs font-extrabold px-3.5 py-2 rounded-xl shadow">Install App</button>
+  </div>
+
+  <div id="mainApp" class="max-w-4xl mx-auto">
+    <!-- App Header -->
+    <div class="bg-gradient-to-r from-emerald-950 to-teal-800 text-white p-4 rounded-b-3xl shadow-lg">
+      <div class="flex items-center justify-between gap-2 mb-2.5">
+        <div>
+          <h1 class="text-lg sm:text-xl font-extrabold flex items-center gap-1.5">
+            <span>₹ उधार वसूली App</span>
+            <span class="text-[10px] bg-emerald-400/20 text-emerald-200 px-2 py-0.5 rounded-full">केवल लेना है (You'll Get)</span>
+          </h1>
+          <p class="text-[11px] text-emerald-200 mt-0.5">UPI: <span id="hdrUpi" class="font-mono font-bold">7525093239@ptsbi</span> • भदौरा, गाज़ीपुर</p>
+        </div>
+        <button onclick="showInstallHelp()" class="text-xs bg-amber-400 text-slate-950 px-3 py-1.5 rounded-xl font-extrabold shadow">📲 Install App</button>
+      </div>
+
+      <!-- Shop & UPI Controls -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <select id="shopSelect" onchange="saveSettings(); renderList();" class="bg-white/10 border border-white/25 text-white text-xs sm:text-sm rounded-xl px-3 py-2 font-semibold outline-none">
+          <option value="Kanha Tiles and Granite" class="text-slate-900">🏪 Kanha Tiles and Granite (भदौरा)</option>
+          <option value="Agrahari Paint & Hardware Store" class="text-slate-900">🎨 Agrahari Paint & Hardware Store</option>
+          <option value="Kanha Tiles & Granite / Agrahari Paint & Hardware" class="text-slate-900">🏢 दोनों दुकानें (Kanha Tiles & Agrahari Paint)</option>
+        </select>
+
+        <div class="flex items-center bg-white/10 border border-white/25 rounded-xl px-3 py-1.5">
+          <span class="text-xs text-emerald-200 mr-1.5 font-bold">UPI:</span>
+          <input id="upiInput" type="text" value="7525093239@ptsbi" onchange="saveSettings(); renderList();" class="bg-transparent text-white text-xs sm:text-sm font-mono w-full outline-none" />
+          <button onclick="openQrModal('ग्राहक', 0)" class="ml-2 bg-amber-400 text-slate-900 text-xs font-extrabold px-2.5 py-1 rounded-lg whitespace-nowrap">QR कार्ड</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="p-3 sm:p-4 space-y-3">
+      <!-- Upload & Tone Bar -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3.5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="font-bold text-slate-800 text-xs sm:text-sm">1. Khatabook Excel या PDF अपलोड करें</h2>
+            <p class="text-[11px] text-slate-500">Excel (.xlsx) में 100% सटीक नाम और नंबर दोनों आते हैं</p>
+          </div>
+          <div class="flex gap-2">
+            <label class="cursor-pointer bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow transition">
+              📄 Excel / PDF चुनें
+              <input type="file" id="fileInput" accept=".xlsx,.xls,.csv,.pdf" class="hidden" onchange="handleFileUpload(event)" />
+            </label>
+            <button onclick="togglePasteBox()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-3 py-2 rounded-xl">📋 Paste</button>
+          </div>
+        </div>
+
+        <div id="skippedBanner" class="hidden bg-amber-50 border border-amber-200 text-amber-900 rounded-xl px-3 py-2 text-[11px] font-semibold flex items-center justify-between">
+          <span id="skippedText"></span>
+          <button onclick="document.getElementById('skippedBanner').classList.add('hidden')" class="text-amber-700 font-bold ml-2">✕</button>
+        </div>
+
+        <div id="pasteBox" class="hidden space-y-2 pt-2 border-t border-slate-100">
+          <textarea id="pasteArea" rows="4" placeholder="यहाँ लिस्ट पेस्ट करें (जैसे: राजू सिंह यादव 9835012345 15400)..." class="w-full border border-slate-300 rounded-xl p-2.5 text-xs outline-none focus:ring-2 focus:ring-emerald-600"></textarea>
+          <button onclick="parsePastedText()" class="bg-emerald-700 text-white text-xs font-bold px-4 py-2 rounded-lg">लिस्ट बनाएं</button>
+        </div>
+
+        <!-- Message Tone Selector -->
+        <div class="pt-2 border-t border-slate-100">
+          <div class="grid grid-cols-3 gap-1.5">
+            <button onclick="setTone('urgent')" id="tone-urgent" class="tone-btn bg-red-600 text-white text-[11px] sm:text-xs font-bold py-2 px-1.5 rounded-xl shadow-sm">🚨 अर्जेंट नोटिस</button>
+            <button onclick="setTone('polite')" id="tone-polite" class="tone-btn bg-slate-100 text-slate-700 text-[11px] sm:text-xs font-bold py-2 px-1.5 rounded-xl">🤝 सामान्य निवेदन</button>
+            <button onclick="setTone('final')" id="tone-final" class="tone-btn bg-slate-100 text-slate-700 text-[11px] sm:text-xs font-bold py-2 px-1.5 rounded-xl">⚠️ अंतिम चेतावनी</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Summary Stats -->
+      <div class="grid grid-cols-3 gap-2">
+        <div class="bg-white p-2.5 rounded-2xl border border-slate-200 text-center">
+          <div class="text-[10px] text-slate-500 font-semibold">कुल बकायादार</div>
+          <div id="statCount" class="text-base sm:text-lg font-extrabold text-slate-800">0</div>
+        </div>
+        <div class="bg-white p-2.5 rounded-2xl border border-slate-200 text-center">
+          <div class="text-[10px] text-slate-500 font-semibold">कुल लेना है (Get)</div>
+          <div id="statTotal" class="text-base sm:text-lg font-extrabold text-red-600">₹0</div>
+        </div>
+        <div class="bg-white p-2.5 rounded-2xl border border-slate-200 text-center">
+          <div class="text-[10px] text-slate-500 font-semibold">भेजे जा चुके</div>
+          <div id="statSent" class="text-base sm:text-lg font-extrabold text-emerald-600">0</div>
+        </div>
+      </div>
+
+      <!-- Search & Filter -->
+      <div class="flex gap-2">
+        <input id="searchInput" type="text" oninput="renderList()" placeholder="🔍 नाम या नंबर खोजें..." class="flex-1 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs sm:text-sm outline-none focus:ring-2 focus:ring-emerald-600" />
+        <select id="statusFilter" onchange="renderList()" class="bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-700 outline-none">
+          <option value="all">सभी</option>
+          <option value="pending">Pending</option>
+          <option value="sent">Sent</option>
+        </select>
+        <button onclick="clearAllData()" class="bg-red-50 text-red-600 text-xs font-bold px-2.5 rounded-xl border border-red-200">Clear</button>
+      </div>
+
+      <!-- Customer Cards List -->
+      <div id="customerList" class="space-y-2.5"></div>
+    </div>
+  </div>
+
+  <!-- QR CARD MODAL -->
+  <div id="qrModal" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full overflow-hidden shadow-2xl">
+      <div class="p-3 bg-slate-900 text-white flex justify-between items-center">
+        <span class="text-xs font-bold">डिजिटल पेमेंट QR कार्ड</span>
+        <button onclick="closeQrModal()" class="text-slate-300 hover:text-white text-lg font-bold px-2">✕</button>
+      </div>
+
+      <div id="qrCardContainer" class="p-4 bg-[#f5f0eb]">
+        <div class="border-2 border-slate-800 p-3.5 bg-[#f7f3ee] text-center relative">
+          <div class="flex justify-between text-[11px] font-bold text-slate-700 mb-1">
+            <span>ॐ</span>
+            <span>॥ श्री गणेशाय नमः ॥</span>
+            <span>卐</span>
+          </div>
+          <h3 class="text-xl font-extrabold text-slate-900 leading-tight">कान्हा टाइल्स एंड ग्रेनाइट</h3>
+          <p class="text-xs font-extrabold tracking-wide text-slate-800">KANHA TILES AND GRANITE</p>
+          <p class="text-[10px] text-slate-600 mt-0.5">Tiles, Granite, Marble & Sanitary | भदौरा, गाज़ीपुर</p>
+
+          <div class="mt-2 inline-block bg-slate-900 text-white text-[11px] font-bold px-3 py-0.5 rounded">PAY USING UPI</div>
+          <p class="text-[10px] font-bold text-slate-600 mt-1">Paytm • PhonePe • Google Pay • BHIM</p>
+
+          <div id="qrCustomerBanner" class="hidden mt-2 bg-red-100 border border-red-300 text-red-900 rounded-lg py-1 px-2 text-xs font-bold"></div>
+
+          <div class="my-2.5 flex justify-center">
+            <div id="qrcodeBox" class="p-2 bg-white border-2 border-slate-800 rounded-lg"></div>
+          </div>
+
+          <p id="qrUpiText" class="text-base font-extrabold font-mono text-slate-900">7525093239@ptsbi</p>
+          <div class="mt-1.5 bg-slate-900 text-white text-[10px] py-1 px-2 rounded font-semibold">
+            Scan with any UPI app to pay<br/>भुगतान के लिए किसी भी UPI ऐप से स्कैन करें
+          </div>
+          <p class="text-[10px] font-bold text-slate-700 mt-1.5">आपका धन्यवाद! / Thank You! Please Visit Again</p>
+        </div>
+      </div>
+
+      <div class="p-3 bg-white border-t border-slate-200 flex gap-2">
+        <button onclick="downloadQrCard()" class="flex-1 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold py-2.5 rounded-xl">⬇️ QR सेव करें</button>
+        <button onclick="shareQrWithNotice()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold py-2.5 rounded-xl">📲 QR + नोटिस भेजें</button>
+      </div>
+    </div>
+  </div>
+
+  <canvas id="exportCanvas" class="hidden"></canvas>
+
+  <script>
+    (function setupPWA() {
+      const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="110" fill="#064e3b"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" font-size="270" font-weight="bold" fill="#fbbf24" font-family="sans-serif">₹</text></svg>`;
+      const iconUrl = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(iconSvg)));
+      const manifest = {
+        name: "उधार वसूली App - Kanha Tiles & Agrahari Paint",
+        short_name: "उधार वसूली",
+        start_url: location.href,
+        display: "standalone",
+        background_color: "#064e3b",
+        theme_color: "#064e3b",
+        icons: [{ src: iconUrl, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }]
+      };
+      const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+      document.getElementById('app-manifest').setAttribute('href', URL.createObjectURL(blob));
+    })();
+
+    let deferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById('installBanner').classList.remove('hidden');
+    });
+
+    async function installPWA() {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+        document.getElementById('installBanner').classList.add('hidden');
+      } else {
+        showInstallHelp();
+      }
+    }
+
+    function showInstallHelp() {
+      alert('फोन में App बनाने के लिए:\n\n1. Chrome ब्राउज़र के ऊपर दाईं तरफ 3 डॉट्स (⋮) दबाएं।\n2. "Install App" या "Add to Home Screen" चुनें।\n3. आपकी होम स्क्रीन पर "उधार वसूली" का अलग App बन जाएगा!');
+    }
+
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    let customers = [];
+    let currentTone = 'urgent';
+    let activeQrCustomer = null;
+    let expandedPreviews = {};
+
+    window.onload = () => {
+      const savedUpi = localStorage.getItem('vasooli_upi') || '7525093239@ptsbi';
+      const savedShop = localStorage.getItem('vasooli_shop') || 'Kanha Tiles and Granite';
+      document.getElementById('upiInput').value = savedUpi;
+      document.getElementById('hdrUpi').innerText = savedUpi;
+      document.getElementById('shopSelect').value = savedShop;
+      customers = JSON.parse(localStorage.getItem('vasooli_customers') || '[]');
+      renderList();
+    };
+
+    function saveSettings() {
+      const upi = document.getElementById('upiInput').value.trim() || '7525093239@ptsbi';
+      const shop = document.getElementById('shopSelect').value;
+      localStorage.setItem('vasooli_upi', upi);
+      localStorage.setItem('vasooli_shop', shop);
+      document.getElementById('hdrUpi').innerText = upi;
+    }
+
+    function saveCustomers() {
+      localStorage.setItem('vasooli_customers', JSON.stringify(customers));
+      renderList();
+    }
+
+    function setTone(tone) {
+      currentTone = tone;
+      document.querySelectorAll('.tone-btn').forEach(b => {
+        b.className = 'tone-btn bg-slate-100 text-slate-700 text-[11px] sm:text-xs font-bold py-2 px-1.5 rounded-xl';
+      });
+      const activeColors = {
+        urgent: 'bg-red-600 text-white',
+        polite: 'bg-emerald-700 text-white',
+        final: 'bg-amber-600 text-white'
+      };
+      document.getElementById('tone-' + tone).className = `tone-btn ${activeColors[tone]} text-[11px] sm:text-xs font-bold py-2 px-1.5 rounded-xl shadow-sm`;
+      renderList();
+    }
+
+    function generateMessage(c) {
+      const shop = document.getElementById('shopSelect').value;
+      const upi = document.getElementById('upiInput').value.trim() || '7525093239@ptsbi';
+      const amt = Number(c.amount || 0).toLocaleString('en-IN');
+
+      if (currentTone === 'urgent') {
+        return `🚨 *अर्जेंट पेमेंट नोटिस (URGENT NOTICE)* 🚨\n\nप्रिय *${c.name}* जी,\n*${shop}* (भदौरा) में आपके खाते पर *₹${amt}* बकाया चल रहा है।\n\nकृपया इसे *तत्काल (आज ही)* जमा कराएं या नीचे दिए गए UPI ID पर ऑनलाइन पेमेंट करके स्क्रीनशॉट भेजें:\n\n💳 *UPI ID:* ${upi}\n(Paytm / PhonePe / Google Pay)\n\nधन्यवाद!\n*${shop}*`;
+      } else if (currentTone === 'final') {
+        return `⚠️ *अंतिम भुगतान चेतावनी (FINAL NOTICE)* ⚠️\n\nश्री *${c.name}* जी,\nबार-बार याद दिलाने के बावजूद *${shop}* का बकाया *₹${amt}* अभी तक जमा नहीं हुआ है। कृपया अनावश्यक असुविधा से बचने के लिए आज ही भुगतान सुनिश्चित करें।\n\n💳 *UPI ID:* ${upi}\n*${shop}*`;
+      } else {
+        return `नमस्कार *${c.name}* जी,\n*${shop}* (भदौरा) की तरफ से विनम्र निवेदन है कि आपका बकाया *₹${amt}* लंबित है। कृपया सुविधानुसार शीघ्र भुगतान करने का कष्ट करें।\n\n💳 *UPI ID:* ${upi}\nआपका धन्यवाद!\n*${shop}*`;
+      }
+    }
+
+    function isPayableEntry(text, rawAmt) {
+      if (rawAmt < 0) return true;
+      return /\b(you'?ll\s*give|you\s*give|to\s*give|gave|payable|advance|cr\.?|credit|देना\s*है|देंगे|वापस)\b/i.test(text);
+    }
+
+    async function handleFileUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const ext = file.name.split('.').pop().toLowerCase();
+
+      if (ext === 'pdf') {
+        await parsePdf(file);
+      } else {
+        const reader = new FileReader();
+        reader.onload = (evt) => {
+          const wb = XLSX.read(evt.target.result, { type: 'binary' });
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+          let skippedCount = 0;
+          const parsed = [];
+
+          rows.forEach((r, i) => {
+            const keys = Object.keys(r);
+            const rowStr = JSON.stringify(r);
+            const nameKey = keys.find(k => /name|party|customer|ग्राहक/i.test(k)) || keys[0];
+            const phoneKey = keys.find(k => /phone|mobile|mob|contact|नंबर/i.test(k)) || keys[1];
+            const getKey = keys.find(k => /you'?ll\s*get|receivable|लेना/i.test(k));
+            const giveKey = keys.find(k => /you'?ll\s*give|payable|देना/i.test(k));
+            const amtKey = getKey || keys.find(k => /amount|bal|due|बकाया|राशि/i.test(k)) || keys[2];
+
+            if (giveKey && parseFloat(String(r[giveKey] || '0').replace(/[^\d.-]/g, '')) > 0) {
+              skippedCount++;
+              return;
+            }
+            const rawAmt = parseFloat(String(r[amtKey] || '0').replace(/[^\d.-]/g, '')) || 0;
+            if (isPayableEntry(rowStr, rawAmt)) {
+              skippedCount++;
+              return;
+            }
+            if (rawAmt <= 0) return;
+
+            const phone = String(r[phoneKey] || '').replace(/\D/g, '').slice(-10);
+            parsed.push({
+              id: Date.now() + i,
+              name: String(r[nameKey] || 'ग्राहक').trim(),
+              phone,
+              amount: rawAmt,
+              status: 'pending'
+            });
+          });
+
+          customers = [...parsed, ...customers];
+          saveCustomers();
+          showSkippedInfo(parsed.length, skippedCount);
+        };
+        reader.readAsBinaryString(file);
+      }
+      e.target.value = '';
+    }
+
+    async function parsePdf(file) {
+      const arrayBuffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      let allRows = [];
+
+      for (let p = 1; p <= pdf.numPages; p++) {
+        const page = await pdf.getPage(p);
+        const content = await page.getTextContent();
+        const yBuckets = {};
+
+        content.items.forEach(item => {
+          const txt = item.str.trim();
+          if (!txt) return;
+          const yKey = Math.round(item.transform[5] / 3) * 3;
+          if (!yBuckets[yKey]) yBuckets[yKey] = [];
+          yBuckets[yKey].push({ x: item.transform[4], y: item.transform[5], str: txt });
+        });
+
+        const sortedYs = Object.keys(yBuckets).map(Number).sort((a, b) => b - a);
+        sortedYs.forEach(y => {
+          const items = yBuckets[y].sort((a, b) => a.x - b.x);
+          const lineText = items.map(i => i.str).join(' ').trim();
+          const minX = items[0]?.x || 0;
+          if (lineText) allRows.push({ y, minX, text: lineText, page: p });
+        });
+      }
+
+      const cleanEntries = [];
+      let skippedGive = 0;
+
+      for (let i = 0; i < allRows.length; i++) {
+        const row = allRows[i];
+        const line = row.text;
+
+        if (/^(total|net balance|khatabook|customer list|party statement|report|page \d|sr\.?\s*no|name\s+mobile)/i.test(line)) continue;
+
+        const phoneMatch = line.match(/(?:\+91[\s-]?)?([6-9]\d{9})/);
+        const phone = phoneMatch ? phoneMatch[1] : '';
+        const withoutPhone = phoneMatch ? line.replace(phoneMatch[0], ' ') : line;
+        const numMatches = withoutPhone.match(/-?[\d,]+(?:\.\d{1,2})?/g);
+
+        if (!numMatches) continue;
+
+        const rawAmt = parseFloat(numMatches[numMatches.length - 1].replace(/,/g, ''));
+        if (!rawAmt || rawAmt === 0) continue;
+
+        if (isPayableEntry(withoutPhone, rawAmt)) {
+          skippedGive++;
+          continue;
+        }
+
+        let namePart = withoutPhone
+          .replace(numMatches[numMatches.length - 1], '')
+          .replace(/\b(you'?ll\s*get|you\s*get|to\s*get|got|receivable|dr\.?|debit|लेना\s*है)\b/gi, '')
+          .replace(/[₹:|•()[\]-]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+        if (i + 1 < allRows.length) {
+          const nextRow = allRows[i + 1];
+          const yGap = Math.abs(row.y - nextRow.y);
+          const nextHasNum = /\d/.test(nextRow.text);
+          const isHeader = /^(total|net balance|khatabook|customer list|page \d)/i.test(nextRow.text);
+
+          if (nextRow.page === row.page && !nextHasNum && !isHeader && yGap > 0 && yGap <= 18 && nextRow.minX < 250) {
+            namePart = `${namePart} ${nextRow.text}`.replace(/\s+/g, ' ').trim();
+            i++;
+          }
+        }
+
+        if (namePart.length < 2) continue;
+
+        cleanEntries.push({
+          id: Date.now() + i + Math.random(),
+          name: namePart,
+          phone,
+          amount: Math.abs(rawAmt),
+          status: 'pending'
+        });
+      }
+
+      if (cleanEntries.length === 0 && skippedGive === 0) {
+        alert('इस PDF से बकाया लिस्ट नहीं निकल पाई। कृपया Khatabook से Excel (.xlsx) डाउनलोड करके अपलोड करें।');
+        return;
+      }
+
+      customers = [...cleanEntries, ...customers];
+      saveCustomers();
+      showSkippedInfo(cleanEntries.length, skippedGive);
+    }
+
+    function togglePasteBox() {
+      document.getElementById('pasteBox').classList.toggle('hidden');
+    }
+
+    function parsePastedText() {
+      const lines = document.getElementById('pasteArea').value.split('\n');
+      const extracted = [];
+      let skippedGive = 0;
+
+      lines.forEach((line, idx) => {
+        const phoneMatch = line.match(/(?:\+91[\s-]?)?([6-9]\d{9})/);
+        const phone = phoneMatch ? phoneMatch[1] : '';
+        const cleanLine = phoneMatch ? line.replace(phoneMatch[0], ' ') : line;
+        const numMatches = cleanLine.match(/-?[\d,]+(?:\.\d{1,2})?/g);
+        if (!numMatches) return;
+        const rawAmt = parseFloat(numMatches[numMatches.length - 1].replace(/,/g, ''));
+        if (!rawAmt) return;
+        if (isPayableEntry(cleanLine, rawAmt)) { skippedGive++; return; }
+
+        const name = cleanLine.replace(numMatches[numMatches.length - 1], '').replace(/[₹:|•-]/g, ' ').replace(/\s+/g, ' ').trim();
+        if (name.length >= 2) {
+          extracted.push({ id: Date.now() + idx, name, phone, amount: Math.abs(rawAmt), status: 'pending' });
+        }
+      });
+
+      customers = [...extracted, ...customers];
+      saveCustomers();
+      showSkippedInfo(extracted.length, skippedGive);
+      document.getElementById('pasteBox').classList.add('hidden');
+    }
+
+    function showSkippedInfo(addedCount, skippedCount) {
+      const banner = document.getElementById('skippedBanner');
+      const txt = document.getElementById('skippedText');
+      banner.classList.remove('hidden');
+      txt.innerText = `✅ ${addedCount} बकायादार (लेना है) जोड़े गए` + (skippedCount > 0 ? ` • 🚫 ${skippedCount} "पैसे देने हैं" वाले नाम हटाए गए` : '');
+    }
+
+    function togglePreview(id) {
+      expandedPreviews[id] = !expandedPreviews[id];
+      renderList();
+    }
+
+    function handleWaClick(id, e) {
+      const c = customers.find(x => x.id === id);
+      if (!c || c.phone.length !== 10) {
+        e.preventDefault();
+        alert('पहले इस ग्राहक का 10-अंकों का मोबाइल नंबर Save करें।');
+        return;
+      }
+      c.status = 'opened';
+      saveCustomers();
+    }
+
+    function copyNotice(id) {
+      const c = customers.find(x => x.id === id);
+      if (!c) return;
+      navigator.clipboard.writeText(generateMessage(c));
+      alert(`✅ ${c.name} का अर्जेंट नोटिस कॉपी हो गया! अब WhatsApp में पेस्ट करके भेज दें।`);
+    }
+
+    function markSent(id) {
+      const c = customers.find(x => x.id === id);
+      if (c) {
+        c.status = 'sent';
+        c.sentTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        saveCustomers();
+      }
+    }
+
+    function updatePhone(id, val) {
+      const c = customers.find(x => x.id === id);
+      const clean = val.replace(/\D/g, '').slice(-10);
+      if (c && clean.length === 10) {
+        c.phone = clean;
+        saveCustomers();
+      } else {
+        alert('कृपया सही 10-अंकों का नंबर डालें।');
+      }
+    }
+
+    function editCustomer(id) {
+      const c = customers.find(x => x.id === id);
+      if (!c) return;
+      const newName = prompt('ग्राहक का पूरा नाम सुधारें:', c.name);
+      if (newName === null) return;
+      const newPhone = prompt('10-अंकों का मोबाइल नंबर:', c.phone);
+      if (newPhone === null) return;
+      const newAmt = prompt('बकाया राशि (₹):', c.amount);
+      if (newAmt === null) return;
+
+      c.name = newName.trim() || c.name;
+      c.phone = newPhone.replace(/\D/g, '').slice(-10);
+      c.amount = parseFloat(newAmt) || c.amount;
+      saveCustomers();
+    }
+
+    function deleteCustomer(id) {
+      customers = customers.filter(x => x.id !== id);
+      saveCustomers();
+    }
+
+    function clearAllData() {
+      if (confirm('क्या आप पूरी लिस्ट हटाना चाहते हैं?')) {
+        customers = [];
+        saveCustomers();
+      }
+    }
+
+    function renderList() {
+      const query = document.getElementById('searchInput').value.toLowerCase();
+      const filter = document.getElementById('statusFilter').value;
+
+      const filtered = customers.filter(c => {
+        const matchText = c.name.toLowerCase().includes(query) || c.phone.includes(query);
+        const matchStatus = filter === 'all' || (filter === 'sent' ? c.status === 'sent' : c.status !== 'sent');
+        return matchText && matchStatus;
+      });
+
+      document.getElementById('statCount').innerText = customers.length;
+      const total = customers.reduce((sum, c) => sum + Number(c.amount || 0), 0);
+      document.getElementById('statTotal').innerText = '₹' + total.toLocaleString('en-IN');
+      document.getElementById('statSent').innerText = customers.filter(c => c.status === 'sent').length;
+
+      const container = document.getElementById('customerList');
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center border border-dashed border-slate-300 text-slate-400 text-xs sm:text-sm">कोई बकायादार नहीं मिला। ऊपर से Khatabook Excel या PDF अपलोड करें।</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map((c, idx) => {
+        const hasPhone = c.phone && c.phone.length === 10;
+        const isExpanded = !!expandedPreviews[c.id];
+        const previewMsg = generateMessage(c);
+        const waUrl = hasPhone ? `https://wa.me/91${c.phone}?text=${encodeURIComponent(previewMsg)}` : '#';
+
+        let statusBadge = `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">⏳ Pending</span>`;
+        if (c.status === 'opened') statusBadge = `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">🟡 Opened</span>`;
+        if (c.status === 'sent') statusBadge = `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">✅ Sent (${c.sentTime || ''})</span>`;
+
+        return `
+          <div class="bg-white rounded-2xl p-3.5 shadow-sm border ${c.status === 'sent' ? 'border-emerald-200 bg-emerald-50/20' : 'border-slate-200'}">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-[11px] font-bold text-slate-400">#${idx + 1}</span>
+                  <h3 class="font-extrabold text-slate-900 text-sm sm:text-base break-words">${c.name}</h3>
+                  ${statusBadge}
+                </div>
+                ${hasPhone
+                  ? `<p class="text-xs font-mono font-semibold text-slate-600 mt-0.5">📱 +91 ${c.phone}</p>`
+                  : `<div class="flex items-center gap-1.5 mt-1.5">
+                      <input id="ph-${c.id}" type="tel" placeholder="10-अंकों का नंबर डालें" class="border border-red-300 bg-red-50 text-xs px-2.5 py-1 rounded-lg w-36 outline-none" />
+                      <button onclick="updatePhone(${c.id}, document.getElementById('ph-${c.id}').value)" class="bg-slate-800 text-white text-xs font-bold px-2.5 py-1 rounded-lg">Save</button>
+                    </div>`
+                }
+              </div>
+
+              <div class="text-right shrink-0">
+                <div class="text-base sm:text-lg font-extrabold text-red-600">₹${Number(c.amount).toLocaleString('en-IN')}</div>
+                <div class="flex justify-end items-center gap-2 mt-0.5">
+                  <button onclick="togglePreview(${c.id})" class="text-[11px] text-emerald-700 font-bold underline">${isExpanded ? 'छुपाएं' : 'मैसेज'}</button>
+                  <button onclick="editCustomer(${c.id})" class="text-xs text-slate-500 hover:text-slate-800">✏️</button>
+                  <button onclick="deleteCustomer(${c.id})" class="text-xs text-red-400 hover:text-red-600">🗑️</button>
+                </div>
+              </div>
+            </div>
+
+            ${isExpanded ? `
+              <div class="mt-2 bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-[11px] text-slate-600 whitespace-pre-line leading-relaxed">
+                ${previewMsg}
+              </div>` : ''}
+
+            <div class="mt-2.5 flex gap-1.5">
+              <a href="${waUrl}" target="_blank" rel="noopener noreferrer" onclick="handleWaClick(${c.id}, event)" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs py-2 px-2.5 rounded-xl shadow-sm flex items-center justify-center gap-1 text-center">
+                <span>📲 Open WhatsApp</span>
+              </a>
+              <button onclick="copyNotice(${c.id})" class="bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs py-2 px-2.5 rounded-xl border border-slate-300">
+                📋 Copy
+              </button>
+              <button onclick="openQrModal('${c.name.replace(/'/g, "\\'")}', ${c.amount}, ${c.id})" class="bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-xs py-2 px-2.5 rounded-xl border border-amber-300">
+                🏁 QR
+              </button>
+              ${c.status === 'opened' ? `
+                <button onclick="markSent(${c.id})" class="bg-slate-900 text-white font-bold text-xs py-2 px-2.5 rounded-xl">
+                  ✓ Sent
+                </button>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openQrModal(name, amount, id = null) {
+      activeQrCustomer = id ? customers.find(x => x.id === id) : { name, amount };
+      const upi = document.getElementById('upiInput').value.trim() || '7525093239@ptsbi';
+      document.getElementById('qrUpiText').innerText = upi;
+
+      const banner = document.getElementById('qrCustomerBanner');
+      if (amount > 0) {
+        banner.classList.remove('hidden');
+        banner.innerText = `ग्राहक: ${name} • बकाया: ₹${Number(amount).toLocaleString('en-IN')}`;
+      } else {
+        banner.classList.add('hidden');
+      }
+
+      const qrBox = document.getElementById('qrcodeBox');
+      qrBox.innerHTML = '';
+      const upiUri = amount > 0
+        ? `upi://pay?pa=${encodeURIComponent(upi)}&pn=${encodeURIComponent('KANHA TILES AND GRANITE')}&am=${amount}&cu=INR`
+        : `upi://pay?pa=${encodeURIComponent(upi)}&pn=${encodeURIComponent('KANHA TILES AND GRANITE')}&cu=INR`;
+
+      new QRCode(qrBox, {
+        text: upiUri,
+        width: 175,
+        height: 175,
+        colorDark: "#000000",
+        colorLight: "#ffffff",
+        correctLevel: QRCode.CorrectLevel.M
+      });
+
+      document.getElementById('qrModal').classList.remove('hidden');
+    }
+
+    function closeQrModal() {
+      document.getElementById('qrModal').classList.add('hidden');
+    }
+
+    function buildQrCanvas() {
+      return new Promise((resolve) => {
+        const qrImg = document.querySelector('#qrcodeBox img') || document.querySelector('#qrcodeBox canvas');
+        const canvas = document.getElementById('exportCanvas');
+        canvas.width = 600;
+        canvas.height = 820;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = '#f5f0eb';
+        ctx.fillRect(0, 0, 600, 820);
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(20, 20, 560, 780);
+
+        ctx.fillStyle = '#0f172a';
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 20px sans-serif';
+        ctx.fillText('॥ श्री गणेशाय नमः ॥', 300, 65);
+
+        ctx.font = 'bold 38px sans-serif';
+        ctx.fillText('कान्हा टाइल्स एंड ग्रेनाइट', 300, 120);
+        ctx.font = 'bold 24px sans-serif';
+        ctx.fillText('KANHA TILES AND GRANITE', 300, 160);
+        ctx.font = '16px sans-serif';
+        ctx.fillStyle = '#475569';
+        ctx.fillText('Tiles, Granite, Marble & Sanitary | भदौरा, गाज़ीपुर', 300, 190);
+
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(180, 210, 240, 36);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 18px sans-serif';
+        ctx.fillText('PAY USING UPI', 300, 234);
+
+        if (activeQrCustomer && activeQrCustomer.amount > 0) {
+          ctx.fillStyle = '#fee2e2';
+          ctx.fillRect(60, 260, 480, 42);
+          ctx.fillStyle = '#991b1b';
+          ctx.font = 'bold 18px sans-serif';
+          ctx.fillText(`${activeQrCustomer.name} • बकाया: ₹${Number(activeQrCustomer.amount).toLocaleString('en-IN')}`, 300, 287);
+        }
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(155, 320, 290, 290);
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(155, 320, 290, 290);
+
+        const drawRest = () => {
+          const upi = document.getElementById('upiInput').value.trim() || '7525093239@ptsbi';
+          ctx.fillStyle = '#0f172a';
+          ctx.font = 'bold 28px monospace';
+          ctx.fillText(upi, 300, 655);
+
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(60, 675, 480, 56);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 17px sans-serif';
+          ctx.fillText('Scan with any UPI app to pay', 300, 698);
+          ctx.fillText('भुगतान के लिए किसी भी UPI ऐप से स्कैन करें', 300, 722);
+
+          ctx.fillStyle = '#334155';
+          ctx.font = 'bold 16px sans-serif';
+          ctx.fillText('आपका धन्यवाद! / Thank You! Please Visit Again', 300, 765);
+          resolve(canvas);
+        };
+
+        if (qrImg && qrImg.tagName === 'CANVAS') {
+          ctx.drawImage(qrImg, 175, 340, 250, 250);
+          drawRest();
+        } else if (qrImg && qrImg.src) {
+          const img = new Image();
+          img.onload = () => {
+            ctx.drawImage(img, 175, 340, 250, 250);
+            drawRest();
+          };
+          img.src = qrImg.src;
+        } else {
+          drawRest();
+        }
+      });
+    }
+
+    async function downloadQrCard() {
+      const canvas = await buildQrCanvas();
+      const link = document.createElement('a');
+      link.download = `Kanha-Tiles-UPI-QR.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    }
+
+    async function shareQrWithNotice() {
+      const canvas = await buildQrCanvas();
+      const noticeText = activeQrCustomer && activeQrCustomer.amount > 0
+        ? generateMessage(activeQrCustomer)
+        : `कान्हा टाइल्स एंड ग्रेनाइट (भदौरा)\nUPI ID: ${document.getElementById('upiInput').value}`;
+
+      canvas.toBlob(async (blob) => {
+        const file = new File([blob], 'Kanha-Tiles-Payment-QR.png', { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({
+              files: [file],
+              title: 'Kanha Tiles Payment QR',
+              text: noticeText
+            });
+          } catch (err) {}
+        } else {
+          downloadQrCard();
+          alert('QR कार्ड फोन में डाउनलोड हो गया है! अब WhatsApp पर ग्राहक को फोटो के साथ पेस्ट करके भेज दें।');
+        }
+      });
+    }
+  </script>
+</body>
+</html>
